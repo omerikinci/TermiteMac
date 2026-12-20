@@ -26,7 +26,10 @@ public enum SerialPortDiscovery {
             discoveredByPath[info.path] = info
         }
 
-        var ports = Array(discoveredByPath.values)
+        var ports = Array(discoveredByPath.values).filter { port in
+            // Exclude Apple's internal unopenable kernel debug console port
+            port.name.lowercased() != "cu.debug-console"
+        }
         ports.sort(by: portSortOrder)
 
         if includeSimulator {

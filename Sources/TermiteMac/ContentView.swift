@@ -68,14 +68,14 @@ struct ContentView: View {
 
     private var topToolbar: some View {
         HStack(spacing: 6) {
-            // Classic Termite-style Status / Connect toggle button
-            connectToggleButton
-
-            // Port Selector Dropdown
+            // 1. Connected Serial Device Selector (physical devices only)
             portSelectorMenu
 
-            // Quick Baud Rate Dropdown
+            // 2. Quick Baud Rate Dropdown
             baudRateMenu
+
+            // 3. Direct Connect / Disconnect Button
+            connectToggleButton
 
             Spacer(minLength: 8)
 
@@ -162,27 +162,37 @@ struct ContentView: View {
             }
         }()
 
+        let buttonTitle: String = {
+            switch viewModel.connectionState {
+            case .connected: return "Disconnect"
+            case .connecting: return "Connecting…"
+            case .reconnecting(_, let attempt): return "Retry #\(attempt)"
+            case .disconnected, .error: return "Connect"
+            }
+        }()
+
+        let canConnect = viewModel.isConnected || viewModel.isConnectingOrReconnecting || viewModel.selectedPort != nil
+
         let borderColor: Color = viewModel.isConnected
-            ? Color(red: 0.14, green: 0.72, blue: 0.34).opacity(0.45)
-            : Color(nsColor: .separatorColor)
+            ? Color(red: 0.14, green: 0.72, blue: 0.34).opacity(0.55)
+            : Color.accentColor.opacity(canConnect ? 0.55 : 0.25)
 
         let bgColor: Color = viewModel.isConnected
-            ? Color(red: 0.14, green: 0.72, blue: 0.34).opacity(0.10)
-            : Color(nsColor: .controlBackgroundColor)
+            ? Color(red: 0.14, green: 0.72, blue: 0.34).opacity(0.14)
+            : Color.accentColor.opacity(canConnect ? 0.14 : 0.05)
 
         return Button {
             viewModel.toggleConnection()
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 Circle()
                     .fill(dotColor)
-                    .frame(width: 8, height: 8)
-                Text(viewModel.connectionBadgeTitle)
-                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                    .frame(width: 7.5, height: 7.5)
+                Text(buttonTitle)
+                    .font(.system(size: 11.5, weight: .semibold))
                     .lineLimit(1)
-                    .truncationMode(.middle)
             }
-            .padding(.horizontal, 9)
+            .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(bgColor)
             .clipShape(RoundedRectangle(cornerRadius: 6))
@@ -192,13 +202,15 @@ struct ContentView: View {
             )
         }
         .buttonStyle(.plain)
-        .help(viewModel.isConnected ? "Click to Disconnect (⌘D)" : "Click to Connect (⌘D)")
+        .disabled(!canConnect)
+        .opacity(canConnect ? 1.0 : 0.5)
+        .help(viewModel.isConnected ? "Disconnect from Serial Port (⌘D)" : "Connect to Selected Serial Port (⌘D)")
     }
 
     private var portSelectorMenu: some View {
         Menu {
             if viewModel.physicalPorts.isEmpty {
-                Text("No USB/Serial Ports Detected")
+                Text("No Connected Serial Devices")
             } else {
                 ForEach(viewModel.physicalPorts) { port in
                     Button {
@@ -216,44 +228,33 @@ struct ContentView: View {
             Divider()
 
             Button {
-                viewModel.selectPort(path: SerialPortInfo.demoSimulator.path)
-            } label: {
-                if viewModel.selectedPortPath == SerialPortInfo.demoSimulator.path {
-                    Label(SerialPortInfo.demoSimulator.displayName, systemImage: "checkmark")
-                } else {
-                    Text(SerialPortInfo.demoSimulator.displayName)
-                }
-            }
-
-            Divider()
-
-            Button {
                 viewModel.refreshPorts()
             } label: {
-                Label("Refresh Ports", systemImage: "arrow.clockwise")
+                Label("Refresh Devices", systemImage: "arrow.clockwise")
             }
         } label: {
-            HStack(spacing: 4) {
-                Image(systemName: viewModel.selectedPort?.isSimulated == true ? "cpu" : "cable.connector")
+            HStack(spacing: 5) {
+                Image(systemName: "cable.connector")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
-                Text(viewModel.selectedPort?.name ?? "Select Port")
+                Text(viewModel.selectedPort?.displayName ?? "No Device")
                     .font(.system(size: 11.5))
                     .lineLimit(1)
-                    .frame(maxWidth: 135, alignment: .leading)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: 230, alignment: .leading)
             }
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .padding(.horizontal, 6)
-        .padding(.vertical, 3)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3.5)
         .background(Color(nsColor: .controlBackgroundColor))
         .clipShape(RoundedRectangle(cornerRadius: 5))
         .overlay(
             RoundedRectangle(cornerRadius: 5)
                 .strokeBorder(Color(nsColor: .separatorColor).opacity(0.7), lineWidth: 0.75)
         )
-        .help("Select Serial Port")
+        .help("Select Connected Serial Device")
     }
 
     private var baudRateMenu: some View {
@@ -847,11 +848,11 @@ struct ContentView: View {
         let hexError = viewModel.hexInputError
         let placeholderText: String = {
             if !viewModel.isConnected {
-                return "Connect to a serial port to transmit commands (↑/↓ history)…"
+                return "Select a serial device and click Connect…"
             }
             return viewModel.hexSendMode
                 ? "Enter hex bytes (e.g. AA 55 01 00 56) — Return to send"
-                : "Type command (e.g. HELP, STATUS, AT) — Return to send, ↑/↓ history"
+                : "Type command — Return to send, ↑/↓ history"
         }()
 
         return HStack(spacing: 7) {

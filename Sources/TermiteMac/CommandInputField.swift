@@ -29,7 +29,9 @@ struct CommandInputField: NSViewRepresentable {
         field.isBezeled = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.lineBreakMode = .byTruncatingHead
+        field.alignment = .left
+        field.baseWritingDirection = .leftToRight
+        field.lineBreakMode = .byClipping
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.cell?.wraps = false
@@ -54,9 +56,16 @@ struct CommandInputField: NSViewRepresentable {
 
         if nsView.stringValue != text {
             nsView.stringValue = text
-            if let editor = nsView.currentEditor() {
+            if let editor = nsView.currentEditor() as? NSTextView {
+                editor.string = text
                 let end = (text as NSString).length
                 editor.selectedRange = NSRange(location: end, length: 0)
+                if text.isEmpty {
+                    editor.scrollRangeToVisible(NSRange(location: 0, length: 0))
+                    if let clip = editor.enclosingScrollView?.contentView {
+                        clip.scroll(to: .zero)
+                    }
+                }
             }
         }
     }
@@ -82,6 +91,17 @@ struct CommandInputField: NSViewRepresentable {
             switch commandSelector {
             case #selector(NSResponder.insertNewline(_:)):
                 parent.onSubmit()
+                if let field = control as? NSTextField {
+                    let updated = parent.text
+                    field.stringValue = updated
+                    textView.string = updated
+                    let end = (updated as NSString).length
+                    textView.selectedRange = NSRange(location: end, length: 0)
+                    textView.scrollRangeToVisible(NSRange(location: 0, length: 0))
+                    if let clip = textView.enclosingScrollView?.contentView {
+                        clip.scroll(to: .zero)
+                    }
+                }
                 return true
 
             case #selector(NSResponder.moveUp(_:)):

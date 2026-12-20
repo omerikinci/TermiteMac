@@ -11,8 +11,8 @@ Built in **100% native Swift 6** (SwiftUI + AppKit `NSTextView` + IOKit + POSIX 
 ## Features
 
 ### Classic Termite Simplicity
-- **Single-row uncluttered toolbar** — Port selector, quick baud dropdown, one-click Connect/Disconnect status pill, Clear (`⌘K`), Display mode (`Text` / `Hex` / `Hex+ASCII`), Timestamps (`⌘T`), Filter (`⌘F`), Pause (`⌘P`), Log menu, and Settings (`⌘,`).
-- **Color-coded TX / RX / System stream** — Classic Termite light theme (crisp white background, blue TX, dark green RX), Dark theme, or automatic macOS System theme.
+- **Single-row uncluttered toolbar** — Connected device selector, quick baud dropdown, direct **Connect / Disconnect** button, Display mode (`Text` / `Hex` / `Hex+ASCII`), Timestamps (`⌘T`), Filter (`⌘F`), Pause (`⌘P`), Log menu, Clear (`⌘K`), and Settings (`⌘,`).
+- **Color-coded TX / RX / System stream** — Classic Termite light theme (crisp white background, flush-left blue TX, dark green RX), Dark theme, or automatic macOS System theme.
 - **Classic bottom command bar** — `Return` to send, `↑` / `↓` persistent command history (preserving unsent drafts), line ending selector (`CR+LF`, `LF`, `CR`, `None`), raw **HEX send mode** (`AA 55 01 0D 0A`, `0xAA`, `\xAA`), and optional one-click **Quick Macros** strip (`⌘M`).
 - **Smart auto-scroll** — Follows live output automatically, pauses auto-scroll when you scroll up to inspect older logs, and provides a one-click jump back to bottom.
 
@@ -22,7 +22,7 @@ Built in **100% native Swift 6** (SwiftUI + AppKit `NSTextView` + IOKit + POSIX 
 - **Full framing & flow control** — 5/6/7/8 data bits, None/Odd/Even parity, 1/2 stop bits, None / RTS-CTS / XON-XOFF flow control.
 - **Manual DTR / RTS toggles & live CTS / DSR status** directly in the status bar (handy for ESP32 / STM32 / Arduino resets).
 - **Auto-reconnect** — Automatically reconnects when your board reboots or a USB-UART dongle is replugged.
-- **Built-in Demo MCU Simulator** — Test filters, highlights, hex frames, and commands right away even without hardware connected.
+- **Optional Developer Simulator** — Hidden out of the way under `Port → Developer → Virtual Demo Simulator` (or `--demo` CLI flag) so the port dropdown stays focused exclusively on your real connected hardware.
 
 ### Log Analyzer & File Tools
 - **Collapsible Log Analyzer bar (`⌘F`)** — Live substring or **Regex (`.*`)** search, Case Sensitive (`Aa`), **Highlight / Only Matching / Exclude Matching** filter modes, direction filters (`RX`, `TX`, `SYS`), and Prev/Next match navigation (`⌘G` / `⇧⌘G`).
@@ -35,7 +35,7 @@ Built in **100% native Swift 6** (SwiftUI + AppKit `NSTextView` + IOKit + POSIX 
 ## Installation
 
 ### Download Release (macOS 14+ Apple Silicon)
-1. Download the latest **`TermiteMac-v1.0.0-macOS-arm64.dmg`** (or `.zip`) from the [**Releases**](https://github.com/omerikinci/TermiteMac/releases) page.
+1. Download the latest **`TermiteMac-v1.1.0-macOS-arm64.dmg`** (or `.zip`) from the [**Releases**](https://github.com/omerikinci/TermiteMac/releases) page.
 2. Open the `.dmg` and drag **TermiteMac.app** into **Applications**.
 3. Because this open-source build is ad-hoc signed (not notarized with a paid Apple Developer ID), if macOS Gatekeeper warns on first launch, run once in Terminal:
    ```bash
@@ -50,7 +50,7 @@ Requires macOS 14+ and Swift 6 (Xcode Command Line Tools are sufficient — full
 git clone https://github.com/omerikinci/TermiteMac.git
 cd TermiteMac
 swift test
-bash scripts/package.sh 1.0.0
+bash scripts/package.sh 1.1.0
 open dist/TermiteMac.app
 ```
 

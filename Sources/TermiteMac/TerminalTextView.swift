@@ -125,7 +125,7 @@ private struct TerminalPalette {
     }
 }
 
-// MARK: - Appearance-Aware NSTextView
+// MARK: - Appearance-Aware NSTextView & Width-Tracking ScrollView
 
 private final class AppearanceTrackingTextView: NSTextView {
     var onAppearanceChanged: (() -> Void)?
@@ -133,6 +133,15 @@ private final class AppearanceTrackingTextView: NSTextView {
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         onAppearanceChanged?()
+    }
+}
+
+private final class TerminalScrollView: NSScrollView {
+    var onLayout: (() -> Void)?
+
+    override func layout() {
+        super.layout()
+        onLayout?()
     }
 }
 
@@ -147,7 +156,7 @@ struct TerminalTextView: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = NSScrollView()
+        let scrollView = TerminalScrollView()
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = !viewModel.wordWrap
         scrollView.autohidesScrollers = true
@@ -159,7 +168,7 @@ struct TerminalTextView: NSViewRepresentable {
         textStorage.addLayoutManager(layoutManager)
 
         let textContainer = NSTextContainer(size: NSSize(width: 800, height: CGFloat.greatestFiniteMagnitude))
-        textContainer.lineFragmentPadding = 8
+        textContainer.lineFragmentPadding = 6
         textContainer.widthTracksTextView = viewModel.wordWrap
         layoutManager.addTextContainer(textContainer)
 
@@ -175,6 +184,8 @@ struct TerminalTextView: NSViewRepresentable {
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticLinkDetectionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
+        textView.alignment = .left
+        textView.baseWritingDirection = .leftToRight
         textView.textContainerInset = NSSize(width: 6, height: 8)
         textView.minSize = NSSize(width: 0, height: 0)
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
@@ -189,6 +200,10 @@ struct TerminalTextView: NSViewRepresentable {
         coordinator.scrollView = scrollView
         coordinator.textView = textView
         coordinator.observeScroll(scrollView)
+
+        scrollView.onLayout = { [weak coordinator] in
+            coordinator?.syncTextContainerWidth()
+        }
 
         textView.onAppearanceChanged = { [weak coordinator] in
             Task { @MainActor in
@@ -272,6 +287,10 @@ struct TerminalTextView: NSViewRepresentable {
         private var italicFont: NSFont = NSFont.monospacedSystemFont(ofSize: 12.5, weight: .regular)
         private var paragraphStyle: NSParagraphStyle = {
             let p = NSMutableParagraphStyle()
+            p.alignment = .left
+            p.baseWritingDirection = .leftToRight
+            p.firstLineHeadIndent = 0
+            p.headIndent = 0
             p.lineSpacing = 2.0
             return p
         }()
@@ -340,12 +359,8 @@ struct TerminalTextView: NSViewRepresentable {
             textView.isHorizontallyResizable = !wrap
             textView.textContainer?.widthTracksTextView = wrap
             if wrap {
-                let width = max(200, scrollView.contentSize.width)
-                textView.textContainer?.containerSize = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
                 textView.autoresizingMask = [.width]
-                var frame = textView.frame
-                frame.size.width = width
-                textView.frame = frame
+                syncTextContainerWidth()
             } else {
                 textView.textContainer?.containerSize = NSSize(
                     width: CGFloat.greatestFiniteMagnitude,
@@ -357,6 +372,34 @@ struct TerminalTextView: NSViewRepresentable {
             lastWordWrap = wrap
             lastTheme = viewModel.theme
             lastFontSize = size
+        }
+
+        func syncTextContainerWidth() {
+            guard let scrollView, let textView, viewModel.wordWrap else { return }
+            let clipWidth = scrollView.contentSize.width
+            guard clipWidth > 40 else { return }
+
+            if abs(textView.frame.width - clipWidth) > 0.5 || textView.frame.origin.x != 0 {
+                var frame = textView.frame
+                frame.origin.x = 0
+                frame.size.width = clipWidth
+                textView.frame = frame
+            }
+
+            if let tc = textView.textContainer {
+                let insetWidth = textView.textContainerInset.width * 2
+                let targetWidth = max(40, clipWidth - insetWidth)
+                if abs(tc.containerSize.width - targetWidth) > 0.5 {
+                    tc.containerSize = NSSize(width: targetWidth, height: CGFloat.greatestFiniteMagnitude)
+                }
+            }
+
+            if scrollView.contentView.bounds.origin.x != 0 {
+                var origin = scrollView.contentView.bounds.origin
+                origin.x = 0
+                scrollView.contentView.scroll(to: origin)
+                scrollView.reflectScrolledClipView(scrollView.contentView)
+            }
         }
 
         func performFullRebuild() {
@@ -460,15 +503,22 @@ struct TerminalTextView: NSViewRepresentable {
         func scrollToBottom() {
             guard let scrollView, let textView else { return }
             isProgrammaticScroll = true
-            let endLocation = (textView.string as NSString).length
-            textView.scrollRangeToVisible(NSRange(location: endLocation, length: 0))
 
-            // Ensure document clip view is pinned right at bottom after layout
-            if let documentView = scrollView.documentView {
+            syncTextContainerWidth()
+            if let layoutManager = textView.layoutManager, let textContainer = textView.textContainer {
+                layoutManager.ensureLayout(for: textContainer)
+                let usedHeight = layoutManager.usedRect(for: textContainer).height + textView.textContainerInset.height * 2
+                let clipHeight = scrollView.contentView.bounds.height
+                let docHeight = max(textView.frame.height, usedHeight)
+                let targetY = max(0, docHeight - clipHeight)
+                let targetX: CGFloat = viewModel.wordWrap ? 0 : scrollView.contentView.bounds.origin.x
+                scrollView.contentView.scroll(to: NSPoint(x: targetX, y: targetY))
+                scrollView.reflectScrolledClipView(scrollView.contentView)
+            } else if let documentView = scrollView.documentView {
                 let docHeight = documentView.frame.height
                 let clipHeight = scrollView.contentView.bounds.height
                 let targetY = max(0, docHeight - clipHeight)
-                scrollView.contentView.scroll(to: NSPoint(x: scrollView.contentView.bounds.origin.x, y: targetY))
+                scrollView.contentView.scroll(to: NSPoint(x: 0, y: targetY))
                 scrollView.reflectScrolledClipView(scrollView.contentView)
             }
 
@@ -516,19 +566,9 @@ struct TerminalTextView: NSViewRepresentable {
                 lineAttr.append(tsAttr)
             }
 
-            // 2. Subtle Direction Prefix for TX / SYS (Termite-style clarity)
-            switch entry.direction {
-            case .tx:
-                let prefix = NSAttributedString(
-                    string: "→ ",
-                    attributes: [
-                        .font: boldFont,
-                        .foregroundColor: palette.txText,
-                        .paragraphStyle: paragraphStyle
-                    ]
-                )
-                lineAttr.append(prefix)
-            case .system:
+            // 2. Classic Termite flush-left alignment:
+            // TX is color-coded blue flush-left (matching RX column-for-column); SYS gets subtle [SYS] tag.
+            if entry.direction == .system {
                 let prefix = NSAttributedString(
                     string: "[SYS] ",
                     attributes: [
@@ -538,8 +578,6 @@ struct TerminalTextView: NSViewRepresentable {
                     ]
                 )
                 lineAttr.append(prefix)
-            case .rx:
-                break
             }
 
             // 3. Body Text
@@ -614,7 +652,8 @@ struct TerminalTextView: NSViewRepresentable {
             switch viewModel.displayMode {
             case .text:
                 let cleaned = viewModel.stripANSI ? HexFormatter.stripANSI(entry.text) : entry.text
-                return HexFormatter.escapeNonPrintable(cleaned)
+                let trimmedLine = cleaned.trimmingCharacters(in: CharacterSet(charactersIn: "\r\n"))
+                return HexFormatter.escapeNonPrintable(trimmedLine)
             case .hex:
                 return HexFormatter.formatHexBytes(entry.rawBytes)
             case .split:

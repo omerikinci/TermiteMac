@@ -431,10 +431,10 @@ final class TerminalViewModel {
     // MARK: - Port Discovery
 
     private func setupPortMonitor() {
-        let initial = SerialPortDiscovery.discoverPorts(includeSimulator: true)
+        let initial = SerialPortDiscovery.discoverPorts(includeSimulator: false)
         applyDiscoveredPorts(initial)
 
-        let monitor = SerialPortMonitor(includeSimulator: true) { [weak self] ports in
+        let monitor = SerialPortMonitor(includeSimulator: false) { [weak self] ports in
             Task { @MainActor [weak self] in
                 self?.handlePortsChanged(ports)
             }
@@ -449,17 +449,21 @@ final class TerminalViewModel {
 
     private func applyDiscoveredPorts(_ ports: [SerialPortInfo]) {
         availablePorts = ports
-        if !ports.contains(where: { $0.path == selectedPortPath }) {
-            if let preferredPhysical = ports.first(where: { !$0.isSimulated }) {
-                selectedPortPath = preferredPhysical.path
-            } else {
-                selectedPortPath = SerialPortInfo.demoSimulator.path
-            }
+        // Never silently restore or auto-select the virtual simulator on launch.
+        if selectedPortPath == SerialPortInfo.demoSimulator.path || !ports.contains(where: { $0.path == selectedPortPath }) {
+            selectedPortPath = ports.first(where: { !$0.isSimulated })?.path ?? ""
         }
     }
 
     private func handlePortsChanged(_ ports: [SerialPortInfo]) {
         availablePorts = ports
+
+        // Auto-select a newly plugged-in device if nothing is currently selected or connected.
+        if selectedPortPath.isEmpty && !isConnected, let firstDevice = ports.first(where: { !$0.isSimulated }) {
+            selectedPortPath = firstDevice.path
+        } else if !isConnected && selectedPortPath != SerialPortInfo.demoSimulator.path && !ports.contains(where: { $0.path == selectedPortPath }) {
+            selectedPortPath = ports.first(where: { !$0.isSimulated })?.path ?? ""
+        }
 
         // If waiting for a disconnected port to reappear, reconnect immediately once detected.
         if case .reconnecting(let targetPort, _) = connectionState,

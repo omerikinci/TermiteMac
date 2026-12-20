@@ -123,14 +123,9 @@ struct TermiteMacApp: App {
                     viewModel.toggleConnection()
                 }
                 .keyboardShortcut("d", modifiers: .command)
+                .disabled(!viewModel.isConnected && !viewModel.isConnectingOrReconnecting && viewModel.selectedPort == nil)
 
-                Button("Connect to Demo MCU Simulator") {
-                    viewModel.connectToDemo()
-                }
-
-                Divider()
-
-                Button("Refresh Serial Ports") {
+                Button("Refresh Serial Devices") {
                     viewModel.refreshPorts()
                 }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
@@ -153,6 +148,14 @@ struct TermiteMacApp: App {
                     viewModel.toggleRTS()
                 }
                 .disabled(!viewModel.isConnected)
+
+                Divider()
+
+                Menu("Developer") {
+                    Button("Virtual Demo Simulator") {
+                        viewModel.connectToDemo()
+                    }
+                }
             }
 
             // View Menu Additions
