@@ -532,15 +532,16 @@ struct AboutSheet: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "terminal.fill")
-                .font(.system(size: 42))
-                .foregroundStyle(Color.accentColor)
-                .padding(.top, 6)
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 64, height: 64)
+                .padding(.top, 4)
 
             Text("TermiteMac")
                 .font(.title2.bold())
 
-            Text("Version 1.1.0 — Clean, fast serial terminal & log analyzer for macOS")
+            Text("Version 1.1.1 — Clean, fast serial terminal & log analyzer for macOS")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

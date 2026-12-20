@@ -35,7 +35,7 @@ Built in **100% native Swift 6** (SwiftUI + AppKit `NSTextView` + IOKit + POSIX 
 ## Installation
 
 ### Download Release (macOS 14+ Apple Silicon)
-1. Download the latest **`TermiteMac-v1.1.0-macOS-arm64.dmg`** (or `.zip`) from the [**Releases**](https://github.com/omerikinci/TermiteMac/releases) page.
+1. Download the latest **`TermiteMac-v1.1.1-macOS-arm64.dmg`** (or `.zip`) from the [**Releases**](https://github.com/omerikinci/TermiteMac/releases) page.
 2. Open the `.dmg` and drag **TermiteMac.app** into **Applications**.
 3. Because this open-source build is ad-hoc signed (not notarized with a paid Apple Developer ID), if macOS Gatekeeper warns on first launch, run once in Terminal:
    ```bash
@@ -50,7 +50,7 @@ Requires macOS 14+ and Swift 6 (Xcode Command Line Tools are sufficient — full
 git clone https://github.com/omerikinci/TermiteMac.git
 cd TermiteMac
 swift test
-bash scripts/package.sh 1.1.0
+bash scripts/package.sh 1.1.1
 open dist/TermiteMac.app
 ```
 
