@@ -541,7 +541,7 @@ struct AboutSheet: View {
             Text("TermiteMac")
                 .font(.title2.bold())
 
-            Text("Version 1.1.1 — Clean, fast serial terminal & log analyzer for macOS")
+            Text("Version 1.1.2 — Clean, fast serial terminal & log analyzer for macOS")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

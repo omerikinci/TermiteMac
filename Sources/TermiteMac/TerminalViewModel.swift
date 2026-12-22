@@ -263,6 +263,7 @@ final class TerminalViewModel {
     var showSettingsSheet: Bool = false
     var settingsInitialTab: SettingsTab = .serial
     var showAboutSheet: Bool = false
+    var showClearConfirmation: Bool = false
     var lastErrorBanner: String? = nil
 
     // MARK: - Log Storage & TextView Render Tokens
@@ -1179,6 +1180,15 @@ final class TerminalViewModel {
         }
         isAutoScrollEnabled = true
         scrollToBottomToken &+= 1
+    }
+
+    var hasLogsToClear: Bool {
+        !allEntries.isEmpty || pausedBufferedCount > 0
+    }
+
+    func requestClearTerminal() {
+        guard hasLogsToClear else { return }
+        showClearConfirmation = true
     }
 
     func clearTerminal() {

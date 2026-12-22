@@ -111,10 +111,11 @@ struct TermiteMacApp: App {
 
                 Divider()
 
-                Button("Clear Terminal") {
-                    viewModel.clearTerminal()
+                Button("Clear Terminal…") {
+                    viewModel.requestClearTerminal()
                 }
                 .keyboardShortcut("k", modifiers: .command)
+                .disabled(!viewModel.hasLogsToClear)
             }
 
             // Port Menu

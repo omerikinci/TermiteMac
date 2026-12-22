@@ -62,6 +62,15 @@ struct ContentView: View {
         .sheet(isPresented: $viewModel.showAboutSheet) {
             AboutSheet()
         }
+        .alert("Clear Terminal Logs?", isPresented: $viewModel.showClearConfirmation) {
+            Button("Cancel", role: .cancel) {}
+            Button("Clear Logs", role: .destructive) {
+                viewModel.clearTerminal()
+            }
+        } message: {
+            let total = viewModel.allEntries.count + viewModel.pausedBufferedCount
+            Text("Are you sure you want to clear \(total) log \(total == 1 ? "line" : "lines")? This cannot be undone.")
+        }
     }
 
     // MARK: - 1. Compact Single-Row Top Toolbar
@@ -125,15 +134,17 @@ struct ContentView: View {
             // Log Menu (Record / Export / Open Offline)
             logFileMenu
 
-            // Clear button
+            // Clear button (asks for confirmation before wiping logs)
             Button {
-                viewModel.clearTerminal()
+                viewModel.requestClearTerminal()
             } label: {
                 Image(systemName: "trash")
                     .font(.system(size: 12.5))
                     .frame(width: 24, height: 22)
             }
             .buttonStyle(.borderless)
+            .disabled(!viewModel.hasLogsToClear)
+            .opacity(viewModel.hasLogsToClear ? 1.0 : 0.45)
             .help("Clear Terminal (⌘K)")
 
             // Settings button
