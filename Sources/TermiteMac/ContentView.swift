@@ -876,8 +876,10 @@ struct ContentView: View {
                 CommandInputField(
                     text: $viewModel.commandInput,
                     placeholder: placeholderText,
+                    ghostSuffix: viewModel.currentSuggestion?.ghostSuffix ?? "",
                     isMonospaced: true,
                     onSubmit: { viewModel.sendCurrentCommand() },
+                    onAcceptSuggestion: { viewModel.acceptCurrentSuggestion() },
                     onHistoryUp: { viewModel.historyUp() },
                     onHistoryDown: { viewModel.historyDown() },
                     onEscape: { viewModel.resetHistoryNavigation() },
@@ -890,6 +892,24 @@ struct ContentView: View {
                         .font(.system(size: 12))
                         .foregroundStyle(.red)
                         .help(hexError)
+                } else if viewModel.currentSuggestion != nil {
+                    Button {
+                        viewModel.acceptCurrentSuggestion()
+                    } label: {
+                        Text("Tab ⇥")
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(Color(nsColor: .controlBackgroundColor))
+                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 4)
+                                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.7), lineWidth: 0.5)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .help("Accept suggestion (Tab or →)")
                 }
             }
             .padding(.horizontal, 8)

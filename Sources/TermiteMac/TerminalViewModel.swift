@@ -83,6 +83,7 @@ final class TerminalViewModel {
         static let lineEnding = "TermiteMac.LineEnding"
         static let hexSendMode = "TermiteMac.HexSendMode"
         static let showMacrosBar = "TermiteMac.ShowMacrosBar"
+        static let autocompleteEnabled = "TermiteMac.AutocompleteEnabled"
         static let highlightRules = "TermiteMac.HighlightRules"
         static let macros = "TermiteMac.QuickMacros"
     }
@@ -245,6 +246,15 @@ final class TerminalViewModel {
             UserDefaults.standard.set(showMacrosBar, forKey: DefaultsKey.showMacrosBar)
         }
     }
+
+    var autocompleteEnabled: Bool = true {
+        didSet {
+            guard !isInitializing else { return }
+            UserDefaults.standard.set(autocompleteEnabled, forKey: DefaultsKey.autocompleteEnabled)
+        }
+    }
+
+    private(set) var learnedHistoryVersion: UInt64 = 0
 
     var macros: [QuickMacro] = QuickMacro.defaults {
         didSet {
@@ -761,6 +771,7 @@ final class TerminalViewModel {
                 try transmit(data: bytes, echoText: displayText)
                 commandHistory.record(trimmed)
                 try? commandHistory.save()
+                learnedHistoryVersion &+= 1
                 commandInput = ""
             } catch {
                 lastErrorBanner = error.localizedDescription
@@ -775,6 +786,7 @@ final class TerminalViewModel {
                 if !payloadText.isEmpty {
                     commandHistory.record(payloadText)
                     try? commandHistory.save()
+                    learnedHistoryVersion &+= 1
                 }
                 commandInput = ""
             } catch {
@@ -838,6 +850,29 @@ final class TerminalViewModel {
                 searchMatchCount: stats.searchMatchCount
             )
         }
+    }
+
+    var currentSuggestion: CommandSuggestion? {
+        _ = learnedHistoryVersion
+        guard autocompleteEnabled, !commandInput.isEmpty else { return nil }
+        return commandHistory.suggestCompletion(for: commandInput)
+    }
+
+    var learnedCommandCount: Int {
+        _ = learnedHistoryVersion
+        return commandHistory.learnedCommandCount
+    }
+
+    func acceptCurrentSuggestion() {
+        guard let suggestion = currentSuggestion else { return }
+        commandInput = suggestion.fullText
+        commandHistory.resetNavigation()
+    }
+
+    func clearLearnedCommands() {
+        commandHistory.clear()
+        try? commandHistory.save()
+        learnedHistoryVersion &+= 1
     }
 
     func historyUp() {
@@ -1441,6 +1476,9 @@ final class TerminalViewModel {
         if defaults.object(forKey: DefaultsKey.showMacrosBar) != nil {
             showMacrosBar = defaults.bool(forKey: DefaultsKey.showMacrosBar)
         }
+        if defaults.object(forKey: DefaultsKey.autocompleteEnabled) != nil {
+            autocompleteEnabled = defaults.bool(forKey: DefaultsKey.autocompleteEnabled)
+        }
         if let savedRules: [HighlightRule] = decodeJSON(forKey: DefaultsKey.highlightRules) {
             highlightRules = savedRules
         }
@@ -1449,6 +1487,7 @@ final class TerminalViewModel {
         }
 
         try? commandHistory.load()
+        learnedHistoryVersion &+= 1
     }
 
     private func persistJSON<T: Encodable>(_ value: T, forKey key: String) {

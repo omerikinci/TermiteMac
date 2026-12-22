@@ -240,4 +240,48 @@ struct StorageAndHistoryTests {
             #expect(capped.items == ["STATUS", "BURST"])
         }
     }
+
+    @Test("CommandHistory learns sent commands and suggests inline completions by recency and trailing word")
+    func commandHistoryAutocompleteLearning() {
+        let history = CommandHistory(maxCount: 50)
+
+        // Empty history never suggests
+        #expect(history.suggestCompletion(for: "o") == nil)
+        #expect(history.learnedCommandCount == 0)
+
+        // Learn "on" -> typing "o" suggests "on" with ghost suffix "n"
+        history.record("on")
+        #expect(history.learnedCommandCount == 1)
+        let onMatch = history.suggestCompletion(for: "o")
+        #expect(onMatch == CommandSuggestion(fullText: "on", ghostSuffix: "n"))
+
+        // Exact complete word does not suggest redundantly
+        #expect(history.suggestCompletion(for: "on") == nil)
+        #expect(history.suggestCompletion(for: "") == nil)
+        #expect(history.suggestCompletion(for: "   ") == nil)
+
+        // Most recent matching command wins ("off" beats older "on" for "o")
+        history.record("off")
+        #expect(history.suggestCompletion(for: "o") == CommandSuggestion(fullText: "off", ghostSuffix: "ff"))
+
+        // Recording "on" again promotes it back to top recency
+        history.record("on")
+        #expect(history.suggestCompletion(for: "o") == CommandSuggestion(fullText: "on", ghostSuffix: "n"))
+        #expect(history.suggestCompletion(for: "of") == CommandSuggestion(fullText: "off", ghostSuffix: "f"))
+
+        // Case-insensitive fallback when exact case doesn't match
+        history.record("STATUS")
+        #expect(history.suggestCompletion(for: "st") == CommandSuggestion(fullText: "STATUS", ghostSuffix: "ATUS"))
+
+        // Multi-word command full match AND trailing learned-word completion
+        history.record("led on")
+        #expect(history.suggestCompletion(for: "led ") == CommandSuggestion(fullText: "led on", ghostSuffix: "on"))
+        #expect(history.suggestCompletion(for: "relay o") == CommandSuggestion(fullText: "relay on", ghostSuffix: "n"))
+        #expect(history.suggestCompletion(for: "relay of") == CommandSuggestion(fullText: "relay off", ghostSuffix: "f"))
+
+        // Clear wipes learned words cleanly
+        history.clear()
+        #expect(history.learnedCommandCount == 0)
+        #expect(history.suggestCompletion(for: "o") == nil)
+    }
 }

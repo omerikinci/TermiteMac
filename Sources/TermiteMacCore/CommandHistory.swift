@@ -1,9 +1,24 @@
 import Foundation
 
+// MARK: - Command Autocomplete Suggestion
+
+/// An inline autocomplete suggestion derived from previously sent commands and learned words.
+public struct CommandSuggestion: Equatable, Sendable {
+    /// Full replacement text when the user accepts the completion.
+    public let fullText: String
+    /// Remaining characters to display as inline ghost text after the user's current input.
+    public let ghostSuffix: String
+
+    public init(fullText: String, ghostSuffix: String) {
+        self.fullText = fullText
+        self.ghostSuffix = ghostSuffix
+    }
+}
+
 // MARK: - Command History
 
 /// Classic terminal command history with deduplication, draft preservation during Up/Down navigation,
-/// and JSON persistence to `UserDefaults` or disk.
+/// inline command/word learning autocomplete, and JSON persistence to `UserDefaults` or disk.
 public final class CommandHistory: @unchecked Sendable {
     public let maxCount: Int
 
@@ -28,6 +43,94 @@ public final class CommandHistory: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return entries.count
+    }
+
+    /// Number of unique learned commands currently remembered.
+    public var learnedCommandCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return Set(entries).count
+    }
+
+    /// Suggests an inline completion for `input` based on previously sent commands and learned words.
+    ///
+    /// Priority:
+    /// 1. Most recent full command matching `input` as a prefix (exact case first, then case-insensitive).
+    /// 2. When typing a multi-word command (e.g. `"relay o"`), most recently used learned word matching the trailing token (`"on"`).
+    public func suggestCompletion(for input: String) -> CommandSuggestion? {
+        guard !input.isEmpty else { return nil }
+        guard !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+
+        let snapshot: [String] = {
+            lock.lock()
+            defer { lock.unlock() }
+            return entries
+        }()
+
+        guard !snapshot.isEmpty else { return nil }
+
+        // Stage 1: Full-command prefix match (newest to oldest)
+        var caseInsensitiveFallback: String?
+        let lowerInput = input.lowercased()
+
+        for entry in snapshot.reversed() {
+            guard entry.count > input.count else { continue }
+            if entry.hasPrefix(input) {
+                return CommandSuggestion(
+                    fullText: entry,
+                    ghostSuffix: String(entry.dropFirst(input.count))
+                )
+            }
+            if caseInsensitiveFallback == nil && entry.lowercased().hasPrefix(lowerInput) {
+                caseInsensitiveFallback = entry
+            }
+        }
+
+        if let fallback = caseInsensitiveFallback {
+            return CommandSuggestion(
+                fullText: fallback,
+                ghostSuffix: String(fallback.dropFirst(input.count))
+            )
+        }
+
+        // Stage 2: Trailing word completion for multi-word commands (e.g. "motor o" -> "motor on")
+        guard let lastSpaceIdx = input.lastIndex(where: { $0.isWhitespace }) else {
+            return nil
+        }
+
+        let wordStart = input.index(after: lastSpaceIdx)
+        guard wordStart < input.endIndex else { return nil }
+
+        let prefixBeforeWord = String(input[..<wordStart])
+        let currentWord = String(input[wordStart...])
+        let lowerWord = currentWord.lowercased()
+        var wordInsensitiveFallback: String?
+
+        for entry in snapshot.reversed() {
+            let tokens = entry.split(whereSeparator: { $0.isWhitespace })
+            for tokenSub in tokens.reversed() {
+                let token = String(tokenSub)
+                guard token.count > currentWord.count else { continue }
+                if token.hasPrefix(currentWord) {
+                    return CommandSuggestion(
+                        fullText: prefixBeforeWord + token,
+                        ghostSuffix: String(token.dropFirst(currentWord.count))
+                    )
+                }
+                if wordInsensitiveFallback == nil && token.lowercased().hasPrefix(lowerWord) {
+                    wordInsensitiveFallback = token
+                }
+            }
+        }
+
+        if let wordFallback = wordInsensitiveFallback {
+            return CommandSuggestion(
+                fullText: prefixBeforeWord + wordFallback,
+                ghostSuffix: String(wordFallback.dropFirst(currentWord.count))
+            )
+        }
+
+        return nil
     }
 
     /// Whether history navigation is currently active (user has pressed Up and not returned to the draft).

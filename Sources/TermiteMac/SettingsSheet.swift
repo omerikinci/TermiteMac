@@ -231,6 +231,21 @@ struct SettingsSheet: View {
                 Toggle("Word Wrap Long Lines", isOn: $viewModel.wordWrap)
             }
 
+            Section("Command Autocomplete") {
+                Toggle("Learn & Suggest Sent Commands (Tab / →)", isOn: $viewModel.autocompleteEnabled)
+                HStack {
+                    Text(verbatim: "\(viewModel.learnedCommandCount) learned \(viewModel.learnedCommandCount == 1 ? "command" : "commands")")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Clear Learned Words", role: .destructive) {
+                        viewModel.clearLearnedCommands()
+                    }
+                    .controlSize(.small)
+                    .disabled(viewModel.learnedCommandCount == 0)
+                }
+            }
+
             Section("Scrollback Buffer") {
                 Picker("Maximum Lines in Memory", selection: $viewModel.maxBufferLines) {
                     ForEach(bufferSizeOptions, id: \.self) { count in
@@ -541,7 +556,7 @@ struct AboutSheet: View {
             Text("TermiteMac")
                 .font(.title2.bold())
 
-            Text("Version 1.1.2 — Clean, fast serial terminal & log analyzer for macOS")
+            Text("Version 1.2.0 — Clean, fast serial terminal & log analyzer for macOS")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

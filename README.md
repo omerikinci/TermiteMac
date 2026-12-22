@@ -13,7 +13,7 @@ Built in **100% native Swift 6** (SwiftUI + AppKit `NSTextView` + IOKit + POSIX 
 ### Classic Termite Simplicity
 - **Single-row uncluttered toolbar** — Connected device selector, quick baud dropdown, direct **Connect / Disconnect** button, Display mode (`Text` / `Hex` / `Hex+ASCII`), Timestamps (`⌘T`), Filter (`⌘F`), Pause (`⌘P`), Log menu, Clear (`⌘K`), and Settings (`⌘,`).
 - **Color-coded TX / RX / System stream** — Classic Termite light theme (crisp white background, flush-left blue TX, dark green RX), Dark theme, or automatic macOS System theme.
-- **Classic bottom command bar** — `Return` to send, `↑` / `↓` persistent command history (preserving unsent drafts), line ending selector (`CR+LF`, `LF`, `CR`, `None`), raw **HEX send mode** (`AA 55 01 0D 0A`, `0xAA`, `\xAA`), and optional one-click **Quick Macros** strip (`⌘M`).
+- **Classic bottom command bar** — `Return` to send, `↑` / `↓` persistent command history (preserving unsent drafts), **inline command & word autocomplete** (learns sent commands and suggests completions as you type; press `Tab` or `→` to accept, `Return` always sends only what you typed), line ending selector (`CR+LF`, `LF`, `CR`, `None`), raw **HEX send mode** (`AA 55 01 0D 0A`, `0xAA`, `\xAA`), and optional one-click **Quick Macros** strip (`⌘M`).
 - **Smart auto-scroll** — Follows live output automatically, pauses auto-scroll when you scroll up to inspect older logs, and provides a one-click jump back to bottom.
 
 ### Embedded Serial Hardware Support
@@ -35,7 +35,7 @@ Built in **100% native Swift 6** (SwiftUI + AppKit `NSTextView` + IOKit + POSIX 
 ## Installation
 
 ### Download Release (macOS 14+ Apple Silicon)
-1. Download the latest **`TermiteMac-v1.1.2-macOS-arm64.dmg`** (or `.zip`) from the [**Releases**](https://github.com/omerikinci/TermiteMac/releases) page.
+1. Download the latest **`TermiteMac-v1.2.0-macOS-arm64.dmg`** (or `.zip`) from the [**Releases**](https://github.com/omerikinci/TermiteMac/releases) page.
 2. Open the `.dmg` and drag **TermiteMac.app** into **Applications**.
 3. Because this open-source build is ad-hoc signed (not notarized with a paid Apple Developer ID), if macOS Gatekeeper warns on first launch, run once in Terminal:
    ```bash
@@ -50,7 +50,7 @@ Requires macOS 14+ and Swift 6 (Xcode Command Line Tools are sufficient — full
 git clone https://github.com/omerikinci/TermiteMac.git
 cd TermiteMac
 swift test
-bash scripts/package.sh 1.1.2
+bash scripts/package.sh 1.2.0
 open dist/TermiteMac.app
 ```
 
