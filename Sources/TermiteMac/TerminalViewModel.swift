@@ -1217,8 +1217,12 @@ final class TerminalViewModel {
         scrollToBottomToken &+= 1
     }
 
+    var totalBufferedLogCount: Int {
+        allEntries.count + pausedBufferedCount
+    }
+
     var hasLogsToClear: Bool {
-        !allEntries.isEmpty || pausedBufferedCount > 0
+        totalBufferedLogCount > 0
     }
 
     func requestClearTerminal() {
@@ -1312,11 +1316,17 @@ final class TerminalViewModel {
         appendSystemMessage("Stopped recording \(fileName) (\(Self.formatByteCount(bytes)))")
     }
 
-    func exportLogWithPanel(format: ExportFormat, visibleOnly: Bool) {
-        let entries = visibleOnly ? visibleEntries : allEntries
+    @discardableResult
+    func exportLogWithPanel(format: ExportFormat, visibleOnly: Bool) -> Bool {
+        let entries: [LogEntry]
+        if visibleOnly {
+            entries = visibleEntries
+        } else {
+            entries = pausedEntries.isEmpty ? allEntries : (allEntries + pausedEntries)
+        }
         guard !entries.isEmpty else {
             lastErrorBanner = "Nothing to export — log buffer is empty."
-            return
+            return false
         }
 
         let panel = NSSavePanel()
@@ -1327,7 +1337,7 @@ final class TerminalViewModel {
         }
         panel.canCreateDirectories = true
 
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
 
         do {
             try LogFileManager.exportLog(
@@ -1338,8 +1348,10 @@ final class TerminalViewModel {
                 displayMode: displayMode
             )
             appendSystemMessage("Exported \(entries.count) lines to \(url.lastPathComponent)")
+            return true
         } catch {
             lastErrorBanner = "Export failed: \(error.localizedDescription)"
+            return false
         }
     }
 

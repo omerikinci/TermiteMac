@@ -2,11 +2,16 @@ import AppKit
 import SwiftUI
 import TermiteMacCore
 
-// MARK: - AppKit Delegate for Direct CLI / Bundle Activation
+// MARK: - AppKit Delegate for Direct CLI / Bundle Activation & Quit Confirmation
 
 @MainActor
-final class TermiteAppDelegate: NSObject, NSApplicationDelegate {
+final class TermiteAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    weak var viewModel: TerminalViewModel?
     var onTerminate: (() -> Void)?
+
+    private var didConfirmExit = false
+    private weak var guardedWindow: NSWindow?
+    private weak var forwardedWindowDelegate: (any NSWindowDelegate)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
@@ -17,8 +22,118 @@ final class TermiteAppDelegate: NSObject, NSApplicationDelegate {
         true
     }
 
+    func attachCloseGuard(to window: NSWindow) {
+        guard guardedWindow !== window else { return }
+        guardedWindow = window
+        if let existing = window.delegate, existing !== self {
+            forwardedWindowDelegate = existing
+        }
+        window.delegate = self
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard confirmExitIfNeeded() else {
+            return false
+        }
+        if let forwarded = forwardedWindowDelegate,
+           forwarded.responds(to: #selector(NSWindowDelegate.windowShouldClose(_:))) {
+            return forwarded.windowShouldClose?(sender) ?? true
+        }
+        return true
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        forwardedWindowDelegate?.windowWillClose?(notification)
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        confirmExitIfNeeded() ? .terminateNow : .terminateCancel
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         onTerminate?()
+    }
+
+    /// Prompts the user before closing/quitting if there are buffered logs that will be lost.
+    private func confirmExitIfNeeded() -> Bool {
+        if didConfirmExit {
+            return true
+        }
+        guard let viewModel, viewModel.hasLogsToClear else {
+            return true
+        }
+
+        NSApp.activate(ignoringOtherApps: true)
+
+        let count = viewModel.totalBufferedLogCount
+        let lineWord = count == 1 ? "line" : "lines"
+        var details = "All \(count) log \(lineWord) in the terminal buffer will be permanently cleared when you close TermiteMac."
+        if viewModel.isConnected {
+            details += "\n\nYour active serial port connection will also be disconnected."
+        }
+
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Close TermiteMac? Logs Will Be Cleared"
+        alert.informativeText = details
+
+        let cancelButton = alert.addButton(withTitle: "Cancel")
+        cancelButton.keyEquivalent = "\u{1b}"
+
+        _ = alert.addButton(withTitle: "Export & Quit…")
+
+        let quitButton = alert.addButton(withTitle: "Quit Without Saving")
+        quitButton.hasDestructiveAction = true
+
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            return false
+
+        case .alertSecondButtonReturn:
+            let exported = viewModel.exportLogWithPanel(format: .log, visibleOnly: false)
+            if exported {
+                didConfirmExit = true
+                return true
+            }
+            return false
+
+        case .alertThirdButtonReturn:
+            didConfirmExit = true
+            return true
+
+        default:
+            return false
+        }
+    }
+}
+
+/// Invisible helper attached to the root view to bind `TermiteAppDelegate` as the window close guard.
+@MainActor
+private struct WindowCloseGuardInstaller: NSViewRepresentable {
+    var onWindowResolved: (NSWindow) -> Void
+
+    func makeNSView(context: Context) -> GuardView {
+        let view = GuardView()
+        view.onWindowResolved = onWindowResolved
+        return view
+    }
+
+    func updateNSView(_ nsView: GuardView, context: Context) {
+        nsView.onWindowResolved = onWindowResolved
+        if let window = nsView.window {
+            onWindowResolved(window)
+        }
+    }
+
+    final class GuardView: NSView {
+        var onWindowResolved: ((NSWindow) -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window {
+                onWindowResolved?(window)
+            }
+        }
     }
 }
 
@@ -32,7 +147,14 @@ struct TermiteMacApp: App {
     var body: some Scene {
         WindowGroup("TermiteMac") {
             ContentView(viewModel: viewModel)
+                .background(
+                    WindowCloseGuardInstaller { window in
+                        appDelegate.viewModel = viewModel
+                        appDelegate.attachCloseGuard(to: window)
+                    }
+                )
                 .onAppear {
+                    appDelegate.viewModel = viewModel
                     appDelegate.onTerminate = { [weak viewModel] in
                         viewModel?.shutdown()
                     }
